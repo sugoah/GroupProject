@@ -49,25 +49,7 @@ void Aang::drawPlayer(SDL_Plotter& g) const {
             }
         }
     }
-    // Draw the vertical part of the arrow
- /*   for (y = -radius + 3; y <= 0; ++y) {
-        for (x = -2; x <= 2; ++x) {
-
-            g.plotPixel(centerX + x,
-                        centerY + y,
-                        ARROW_COLOR);
-        }
-    }
-
-    // Draw the arrowhead
-    for (y = 0; y <= 6; ++y) {
-        for (x = -(6 - y); x <= (6 - y); ++x) {
-
-            g.plotPixel(centerX + x,
-                        centerY + y,
-                        ARROW_COLOR);
-        }
-    }*/
+    
 }
 
 
