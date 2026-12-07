@@ -1,6 +1,4 @@
-//
-// Created by valen on 12/4/2026.
-//
+
 #include "maze.h"
 //Draw Square Function
 void drawSquare(int startX, int startY, int size, color c, SDL_Plotter&g) {
