@@ -1,12 +1,11 @@
-//
-// game.cpp
-//
 #include "game.h"
 #include "graphics.h"
 #include <cctype>
 #include <fstream>
 
+//Data Abstraction
 Game::Game() {
+    SDL_SetMainReady();
     score = 0;
     highScore = 0;
     newHighScore = false;
@@ -19,13 +18,10 @@ Game::Game() {
     startLevel(1);
 }
 
-//------------------------------------------------------------
-// Input
-//------------------------------------------------------------
+//Input
 void Game::handleKey(char key) {
     char upperKey = static_cast<char>(toupper(static_cast<unsigned char>(key)));
 
-    //W A S D work the same as the arrow keys
     if (upperKey == 'W') key = UP_ARROW;
     if (upperKey == 'S') key = DOWN_ARROW;
     if (upperKey == 'A') key = LEFT_ARROW;
@@ -51,7 +47,7 @@ void Game::handleKey(char key) {
             changeState(TITLE, 0);
         }
     }
-    else {  //READY, PLAYING, CAUGHT, LEVEL_CLEAR
+    else {
         if (isArrow) {
             wantedDirection = key;
         }
@@ -65,9 +61,18 @@ void Game::handleKey(char key) {
     }
 }
 
-//------------------------------------------------------------
-// Game rules
-//------------------------------------------------------------
+void Game::loadHighScore() {
+    ifstream inFile;
+    int value = 0;
+
+    inFile.open(HIGH_SCORE_FILE.c_str());
+    if (inFile >> value && value > 0) {
+        highScore = value;
+    }
+    inFile.close();
+}
+
+//Process
 void Game::update() {
     frame++;
 
@@ -78,7 +83,6 @@ void Game::update() {
         }
     }
     else if (state == PLAYING) {
-        //The douse from a token counts down
         if (douseTimer > 0) {
             douseTimer--;
             if (douseTimer == 0) {
@@ -88,7 +92,6 @@ void Game::update() {
             }
         }
 
-        //Player moves every few frames
         playerTimer--;
         if (playerTimer <= 0) {
             stepPlayer();
@@ -101,7 +104,6 @@ void Game::update() {
             checkCaught();
         }
 
-        //Winning the level: nothing left to collect
         if (state == PLAYING && countCollectibles(maze) == 0) {
             addPoints(LEVEL_BONUS);
             changeState(LEVEL_CLEAR, 2);
@@ -136,7 +138,6 @@ void Game::update() {
 }
 
 void Game::stepPlayer() {
-    //Turn as soon as the wanted direction is open; otherwise keep going
     if (canPlayerMove(wantedDirection)) {
         currentDirection = wantedDirection;
     }
@@ -153,7 +154,6 @@ void Game::stepSoldiers() {
             soldiers[i].countDownWait();
         }
         else {
-            //Doused soldiers move slower than normal ones
             if (soldiers[i].readyToStep(stepDelayFor(i))) {
                 soldiers[i].moveSoldier(maze, player.getRow(), player.getCol(),
                                       currentDirection);
@@ -172,7 +172,6 @@ void Game::collectItem() {
     }
     else if (value == WATER_TOKEN || value == EARTH_TOKEN ||
              value == FIRE_TOKEN || value == AIR_TOKEN) {
-        //Every token douses the fire soldiers so they can be caught
         addPoints(TOKEN_POINTS);
         douseTimer = DOUSE_FRAMES;
         catchChain = 0;
@@ -204,17 +203,14 @@ void Game::checkCaught() {
             continue;
         }
 
-        //Where this soldier is drawn right now
         soldierStep = soldierProgress(i);
         soldierX = smoothPixel(soldiers[i].getPrevCol(), soldiers[i].getCol(), soldierStep);
         soldierY = smoothPixel(soldiers[i].getPrevRow(), soldiers[i].getRow(), soldierStep);
 
-        //Caught only when the two circles really touch on the screen
         dx = soldierX - playerX;
         dy = soldierY - playerY;
         if (dx * dx + dy * dy < CATCH_DISTANCE * CATCH_DISTANCE) {
             if (soldiers[i].isDoused()) {
-                //200, 400, 800... for each soldier in a row
                 catchChain++;
                 int points = ENEMY_POINTS;
                 for (int k = 1; k < catchChain; ++k) {
@@ -256,18 +252,14 @@ void Game::movePlayerStep(char direction) {
     playerPrevCol = c;
 
     if (isWall(maze, newRow, newCol)) {
-        return;     //blocked: stay put
+        return;
     }
 
     if (newRow - r > 1 || r - newRow > 1 || newCol - c > 1 || c - newCol > 1) {
-        //Through the tunnel to the other side of the maze. Aang's
-        //movePlayer() keeps the player inside the edges, so the jump
-        //is done with setRow/setCol instead.
         player.setRow(newRow);
         player.setCol(newCol);
     }
     else {
-        //A normal step: the team's movePlayer() does it
         player.movePlayer(maze, direction);
     }
 }
@@ -320,9 +312,6 @@ int Game::soldierDelay() const {
     return ENEMY_MOVE_DELAY - ENEMY_DELAY_DECREASE * (level - 1);
 }
 
-//------------------------------------------------------------
-// Game flow
-//------------------------------------------------------------
 void Game::startGame() {
     score = 0;
     lives = START_LIVES;
@@ -340,7 +329,6 @@ void Game::startLevel(int levelNumber) {
 
     if (!loadLevel(filename, maze, playerStartRow, playerStartCol,
                    soldierRows, soldierCols)) {
-        //Back-up plan: the team's original maze
         copyMaze(INITIAL_MAZE, maze);
         playerStartRow = 1;
         playerStartCol = 1;
@@ -351,10 +339,9 @@ void Game::startLevel(int levelNumber) {
         soldierRows.push_back(6);  soldierCols.push_back(6);
     }
 
-    //One fire soldier for each start square in the level
     soldiers.clear();
     for (size_t i = 0; i < soldierRows.size(); ++i) {
-        int type = static_cast<int>(i) % 3;    //CHASER, AMBUSHER, WANDERER
+        int type = static_cast<int>(i) % 3;
         soldiers.push_back(FireSoldier(soldierRows[i], soldierCols[i], type,
                                        fireNationRed));
     }
@@ -371,12 +358,10 @@ void Game::resetPositions() {
     douseTimer = 0;
     catchChain = 0;
 
-    //The soldiers leave their start one at a time
     for (size_t i = 0; i < soldiers.size(); ++i) {
         soldiers[i].reset(static_cast<int>(i) * RELEASE_DELAY);
     }
 
-    //The orb on the start square is collected right away
     collectItem();
 }
 
@@ -385,20 +370,7 @@ void Game::changeState(int newState, int seconds) {
     stateTimer = seconds * FPS;
 }
 
-//------------------------------------------------------------
-// High score file
-//------------------------------------------------------------
-void Game::loadHighScore() {
-    ifstream inFile;
-    int value = 0;
-
-    inFile.open(HIGH_SCORE_FILE.c_str());
-    if (inFile >> value && value > 0) {
-        highScore = value;
-    }
-    inFile.close();
-}
-
+//Output
 void Game::saveHighScore() const {
     ofstream outFile;
 
@@ -409,9 +381,6 @@ void Game::saveHighScore() const {
     outFile.close();
 }
 
-//------------------------------------------------------------
-// Drawing
-//------------------------------------------------------------
 void Game::draw(SDL_Plotter& g) const {
     vector<string> lines;
     bool blinking = douseTimer > 0 && douseTimer < BLINK_FRAMES &&
@@ -422,28 +391,23 @@ void Game::draw(SDL_Plotter& g) const {
         return;
     }
 
-    drawMaze(maze, g);      //the team's function: walls and paths
-    drawItems(maze, g);     //orbs and tokens on top
+    drawMaze(maze, g);
+    drawItems(maze, g);
     for (size_t i = 0; i < soldiers.size(); ++i) {
         soldiers[i].drawSoldier(g, blinking, soldierProgress(i));
     }
 
-    //The player flickers after being caught
     if (state != CAUGHT || (frame / 6) % 2 == 0) {
         double playerStep = playerProgress();
-        //The item on the square being entered stays visible until the
-        //player's circle gets to it
         if (playerStep < 0.6 && lastItem != EMPTY_PATH &&
             lastItemRow == player.getRow() && lastItemCol == player.getCol()) {
             drawItem(lastItem, lastItemCol * CELL_SIZE + CELL_SIZE / 2,
                      lastItemRow * CELL_SIZE + CELL_SIZE / 2, g);
         }
         if (playerStep >= 1.0) {
-            //Sitting on a square: the team's own drawing function
             player.drawPlayer(g);
         }
         else {
-            //Between squares: the same circle, drawn part of the way
             drawCircle(smoothPixel(playerPrevCol, player.getCol(), playerStep) + CELL_SIZE / 2,
                        smoothPixel(playerPrevRow, player.getRow(), playerStep) + CELL_SIZE / 2,
                        PLAYER_RADIUS, aangColor, g);
@@ -499,7 +463,6 @@ void Game::drawScoreBar(SDL_Plotter& g) const {
 
     drawRectangle(0, TOP, WINDOW_WIDTH, HUD_HEIGHT, airGray, g);
 
-    //Stripe in the four wall colors
     drawRectangle(0, TOP, quarter, 4, earthKingdomGreen, g);
     drawRectangle(quarter, TOP, quarter, 4, waterTribeBlue, g);
     drawRectangle(2 * quarter, TOP, quarter, 4, aangColor, g);
@@ -511,13 +474,11 @@ void Game::drawScoreBar(SDL_Plotter& g) const {
     drawText("LEVEL " + numberToText(level) + "/" + numberToText(NUM_LEVELS),
              12, TOP + 36, SCALE, TEXT_COLOR, g);
 
-    //Seconds left on the douse
     if (douseTimer > 0) {
         effects = "DOUSED " + numberToText(douseTimer / FPS + 1);
     }
     drawCenteredText(effects, TOP + 38, 2, aangColor, g);
 
-    //One small circle for each life
     for (int i = 0; i < lives; ++i) {
         drawCircle(WINDOW_WIDTH - 20 - i * 24, TOP + 42, 8, aangColor, g);
     }
@@ -532,7 +493,6 @@ void Game::drawTitleScreen(SDL_Plotter& g) const {
 
     drawRectangle(0, 0, WINDOW_WIDTH, SCREEN_HEIGHT, path, g);
 
-    //Four nation colors across the top and bottom, like the maze walls
     drawRectangle(0, 0, quarter, 12, earthKingdomGreen, g);
     drawRectangle(quarter, 0, quarter, 12, waterTribeBlue, g);
     drawRectangle(2 * quarter, 0, quarter, 12, airGray, g);
@@ -545,19 +505,16 @@ void Game::drawTitleScreen(SDL_Plotter& g) const {
     drawCenteredText("FOUR", 34, 7, aangColor, g);
     drawCenteredText("NATIONS", 78, 7, aangColor, g);
 
-    //Short description
     drawCenteredText("THE MAZE CROSSES ALL FOUR NATIONS.", 130, 2, TEXT_COLOR, g);
     drawCenteredText("COLLECT EVERY ORB AND ALL FOUR ELEMENT", 147, 2, TEXT_COLOR, g);
     drawCenteredText("TOKENS WHILE ESCAPING THE FIRE SOLDIERS.", 164, 2, TEXT_COLOR, g);
 
-    //Legend
     drawCircle(ICON_X, y, PLAYER_RADIUS, aangColor, g);
     drawText("YOU", TEXT_X, y - 7, 3, aangColor, g);
     y += GAP;
     drawCircle(ICON_X, y, PELLET_RADIUS, PELLET_COLOR, g);
     drawText("ORB  10", TEXT_X, y - 7, 3, PELLET_COLOR, g);
     y += GAP;
-    //All four tokens do the same thing, so they share one line
     drawToken(ICON_X - 45, y, BLUE_TOKEN, g);
     drawToken(ICON_X - 15, y, GREEN_TOKEN, g);
     drawToken(ICON_X + 15, y, RED_TOKEN, g);
@@ -593,7 +550,6 @@ void Game::drawMessage(const vector<string>& lines, color headingColor,
     int width = textWidth(lines[0], HEADING_SCALE);
     int height, x, y, textY;
 
-    //Make the box wide enough for the longest line
     for (size_t i = 1; i < lines.size(); ++i) {
         width = max(width, textWidth(lines[i], LINE_SCALE));
     }
@@ -614,3 +570,5 @@ void Game::drawMessage(const vector<string>& lines, color headingColor,
         textY += LINE_GAP;
     }
 }
+
+//Assumptions
