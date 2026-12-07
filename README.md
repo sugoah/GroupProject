@@ -2,7 +2,7 @@
 
 A maze-chase game in **C++11** and **SDL2**, made as a group project for our C++ programming course. It's inspired by the Google PAC-MAN Doodle and set in a maze divided into four colored nations.
 
-![Title screen and gameplay](screenshot.png)
+
 
 ## The game
 
